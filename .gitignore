@@ -1,0 +1,27 @@
+# Pesos de Modelos y Binarios
+*.gguf
+*.bin
+*.safetensors
+*.pt
+*.pth
+
+# Bases de Datos y Archivos Generados
+data/chroma_db/
+data/sqlite/*.db
+data/audio/
+data/generated/
+
+# Entornos Virtuales y Caché de Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+env/
+
+# Credenciales
+.env
+*.pem
+*.key
+
+# Node
+node_modules/

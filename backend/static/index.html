@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Matrix Tavern</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital@0;1&display=swap');
+    
+    :root {
+      --bg-deep: #0a0815;
+      --bg-mid: #13102b;
+      --accent-purple: #a855f7;
+      --accent-amber: #f59e0b;
+      --glass-bg: rgba(255,255,255,0.03);
+      --glass-border: rgba(255,255,255,0.06);
+    }
+    
+    body { 
+      background: linear-gradient(135deg, #0a0815 0%, #13102b 40%, #1a1030 70%, #0f0c29 100%);
+      font-family: 'Inter', system-ui, sans-serif;
+      background-attachment: fixed;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: radial-gradient(ellipse at 20% 50%, rgba(168,85,247,0.08) 0%, transparent 50%),
+                  radial-gradient(ellipse at 80% 20%, rgba(245,158,11,0.05) 0%, transparent 50%),
+                  radial-gradient(ellipse at 50% 80%, rgba(147,51,234,0.06) 0%, transparent 50%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    
+    .glass { 
+      background: rgba(255,255,255,0.03); 
+      backdrop-filter: blur(24px) saturate(180%); 
+      border: 1px solid rgba(255,255,255,0.06); 
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+      position: relative;
+      z-index: 1;
+    }
+    .glass-strong { 
+      background: rgba(255,255,255,0.06); 
+      backdrop-filter: blur(28px) saturate(200%); 
+      border: 1px solid rgba(255,255,255,0.10); 
+      box-shadow: 0 16px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06);
+    }
+    
+    .sidebar { width: 340px; }
+    .chat-area { flex: 1; position: relative; }
+    .modal { background: rgba(0,0,0,0.92); backdrop-filter: blur(8px); }
+    
+    .tab-active { 
+      background: rgba(168,85,247,0.2); 
+      border-bottom: 2px solid #a855f7; 
+      color: #e9d5ff;
+      text-shadow: 0 0 20px rgba(168,85,247,0.3);
+    }
+    
+    .bubble-user { 
+      background: linear-gradient(135deg, rgba(147,51,234,0.35), rgba(168,85,247,0.25)); 
+      border: 1px solid rgba(168,85,247,0.15);
+      box-shadow: 0 2px 8px rgba(147,51,234,0.15);
+    }
+    .bubble-bot { 
+      background: rgba(255,255,255,0.04); 
+      border: 1px solid rgba(255,255,255,0.06);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    
+    .action-text { 
+      color: #f5e6c8; 
+      font-style: italic; 
+      opacity: 0.9;
+      text-shadow: 0 0 8px rgba(245,230,200,0.15);
+    }
+    
+    .typing-dot { 
+      display: inline-block; width: 6px; height: 6px; 
+      border-radius: 50%; background: linear-gradient(135deg, #a78bfa, #c4b5fd); 
+      margin: 0 2px; 
+      animation: dotBounce 1.4s infinite ease-in-out both;
+      box-shadow: 0 0 6px rgba(167,139,250,0.4);
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    
+    @keyframes dotBounce { 0%, 80%, 100% { transform: scale(0.4); opacity: 0.3; } 40% { transform: scale(1); opacity: 1; } }
+    @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes subtleGlow { 0%, 100% { box-shadow: 0 0 8px rgba(168,85,247,0.2); } 50% { box-shadow: 0 0 16px rgba(168,85,247,0.4); } }
+    @keyframes modalPop { from { opacity: 0; transform: scale(0.88); } to { opacity: 1; transform: scale(1); } }
+    
+    .slide-up { animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+    .modal-pop { animation: modalPop 0.3s cubic-bezier(0.16, 1, 0.3, 1); }
+    .glow-subtle { animation: subtleGlow 3s ease-in-out infinite; }
+    
+    .btn-press:active { transform: scale(0.94); }
+    .think-active { 
+      box-shadow: 0 0 20px rgba(245,158,11,0.6), 0 0 40px rgba(245,158,11,0.2); 
+      border-color: #f59e0b; 
+      background: rgba(245,158,11,0.25);
+      animation: subtleGlow 1.5s ease-in-out infinite;
+    }
+    
+    .avatar-img { 
+      cursor: pointer; transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1); 
+      width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover;
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+    .avatar-img:hover { transform: scale(1.2); border-color: rgba(168,85,247,0.5); }
+    
+    .regenerate-btn { opacity: 0; transition: opacity 0.25s; }
+    .message-wrapper:hover .regenerate-btn { opacity: 1; }
+    
+    .broken-img { 
+      width: 2rem; height: 2rem; border-radius: 50%; 
+      background: linear-gradient(135deg, rgba(168,85,247,0.3), rgba(147,51,234,0.2)); 
+      display: inline-flex; align-items: center; justify-content: center; 
+      font-size: 0.65rem; font-weight: 700;
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+    
+    .agent-badge { 
+      transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .agent-badge.active { 
+      background: rgba(168,85,247,0.45) !important; 
+      box-shadow: 0 0 14px rgba(168,85,247,0.4);
+      border-color: rgba(168,85,247,0.4);
+    }
+    
+    .scrollbar-thin::-webkit-scrollbar { width: 5px; }
+    .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+    .scrollbar-thin::-webkit-scrollbar-thumb { 
+      background: rgba(255,255,255,0.08); 
+      border-radius: 3px;
+      transition: background 0.2s;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
+    
+    .group-chat-bubble { 
+      background: rgba(255,255,255,0.03); 
+      border-left: 3px solid #a855f7;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    }
+    
+    .online-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34,197,94,0.5);
+      animation: pulse-green 2s ease-in-out infinite;
+    }
+    @keyframes pulse-green { 0%, 100% { box-shadow: 0 0 8px rgba(34,197,94,0.5); } 50% { box-shadow: 0 0 16px rgba(34,197,94,0.8); } }
+    
+    .character-card {
+      transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .character-card:hover {
+      background: rgba(255,255,255,0.04) !important;
+      border-color: rgba(168,85,247,0.15);
+    }
+    
+    .input-glow:focus {
+      box-shadow: 0 0 20px rgba(168,85,247,0.2), 0 0 0 2px rgba(168,85,247,0.3);
+    }
+    
+    .mood-indicator {
+      font-size: 0.7rem;
+      padding: 2px 8px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center text-white p-4">
+  <div class="glass w-full max-w-7xl rounded-2xl flex flex-col overflow-hidden glow-subtle" style="height: 94vh;">
+
+    <!-- Pestañas -->
+    <div class="flex border-b border-white/10 bg-black/20">
+      <button id="tab-refugio" class="tab-active px-6 py-3.5 font-semibold transition tracking-wide" onclick="switchTab('refugio')">🍺 Refugio</button>
+      <button id="tab-work" class="px-6 py-3.5 font-semibold transition hover:bg-white/3 tracking-wide" onclick="switchTab('work')">💻 Mesa de Trabajo</button>
+    </div>
+
+    <div id="tab-content" class="flex-1 flex overflow-hidden">
+      <!-- Panel Refugio -->
+      <div id="panel-refugio" class="flex w-full">
+        <!-- Sidebar -->
+        <div class="sidebar border-r border-white/8 p-5 flex flex-col space-y-4 bg-black/10">
+          <div class="flex justify-between items-center">
+            <h2 class="text-xl font-bold tracking-wide">Personajes</h2>
+            <button onclick="showCreateModal()" class="text-2xl hover:text-purple-400 transition btn-press hover:scale-110" title="Crear personaje">+</button>
+          </div>
+          <div id="character-list" class="flex-1 overflow-y-auto space-y-1.5 scrollbar-thin"></div>
+          <div class="pt-4 border-t border-white/8">
+            <div class="flex justify-between items-center mb-2">
+              <h3 class="text-lg font-bold tracking-wide">👥 Grupos</h3>
+              <button onclick="showCreateGroupModal()" class="text-2xl hover:text-purple-400 transition btn-press hover:scale-110" title="Crear grupo">+</button>
+            </div>
+            <div id="group-list" class="space-y-1.5"></div>
+          </div>
+          <div class="text-xs text-white/20 text-center font-light tracking-wider">Matrix Tavern v2.1</div>
+        </div>
+
+        <!-- Chat individual -->
+        <div class="chat-area flex flex-col" id="chat-individual">
+          <div id="chat-header" class="p-4 border-b border-white/8 flex items-center gap-4 bg-black/20">
+            <div class="w-12 h-12 rounded-full bg-white/10 overflow-hidden ring-2 ring-purple-500/20" id="header-avatar"></div>
+            <div>
+              <h3 class="font-semibold text-lg" id="header-name">Selecciona un personaje</h3>
+              <div class="flex items-center gap-2">
+                <span class="online-dot"></span>
+                <p class="text-xs text-white/40 font-light" id="header-mood">En línea</p>
+              </div>
+            </div>
+            <div class="ml-auto flex gap-2">
+              <button onclick="clearChatHistory()" class="bg-red-600/20 hover:bg-red-700/40 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Limpiar historial">🧹</button>
+              <button onclick="resetCharacterMemory()" class="bg-orange-600/20 hover:bg-orange-700/40 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Nueva conversación (borra todo)">🔄</button>
+              <button onclick="generateAudio()" class="bg-purple-600/20 hover:bg-purple-700/40 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Reproducir último mensaje">🔊</button>
+              <button onclick="editCurrentCharacter()" class="bg-white/5 hover:bg-white/15 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Editar personaje">✏️</button>
+            </div>
+          </div>
+          <div id="chat-box" class="flex-1 overflow-y-auto p-5 space-y-5 scrollbar-thin" style="background-size: cover; background-position: center;"></div>
+          <div class="p-4 border-t border-white/8 flex gap-3 items-center bg-black/20">
+            <input type="color" id="bg-picker" title="Fondo del chat" onchange="changeBackground(this.value)" class="w-8 h-8 rounded-lg cursor-pointer border border-white/10">
+            <button onclick="continueStory()" id="continue-btn" title="El personaje toma la iniciativa" class="bg-purple-600/20 hover:bg-purple-600/40 px-3 py-2 rounded-lg text-sm transition btn-press">▶️</button>
+            <input id="user-input" type="text" autocomplete="off" placeholder="Escribe tu mensaje o /imagine..." 
+                   class="flex-1 bg-white/5 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition input-glow placeholder:text-white/25 border border-white/5"
+                   onkeydown="if(event.key==='Enter') sendMessageRefugio()">
+            <button onclick="toggleThink()" id="think-btn" title="Modo pensar profundo" class="bg-amber-600/20 hover:bg-amber-600/40 px-3 py-2 rounded-lg text-sm transition btn-press">🧠</button>
+            <button id="send-refugio-btn" onclick="sendMessageRefugio()" class="bg-purple-600/80 hover:bg-purple-600 px-5 py-2 rounded-lg font-semibold transition btn-press shadow-lg shadow-purple-600/20">Enviar</button>
+            <button id="stop-refugio-btn" onclick="stopRefugio()" class="bg-red-600/80 hover:bg-red-600 px-5 py-2 rounded-lg font-semibold hidden transition btn-press">Detener</button>
+          </div>
+        </div>
+
+        <!-- Chat grupal (oculto por defecto) -->
+        <div class="chat-area flex flex-col hidden" id="chat-group">
+          <div id="group-header" class="p-4 border-b border-white/8 flex items-center gap-4 bg-black/20">
+            <div class="w-12 h-12 rounded-full bg-purple-600/20 flex items-center justify-center text-2xl ring-2 ring-purple-500/20">👥</div>
+            <div>
+              <h3 class="font-semibold text-lg" id="group-name">Grupo</h3>
+              <p class="text-xs text-white/40 font-light" id="group-characters"></p>
+            </div>
+            <div class="ml-auto flex gap-2">
+              <button onclick="leaveGroup()" class="bg-red-600/20 hover:bg-red-700/40 px-3 py-1.5 rounded-lg text-sm transition btn-press">Salir</button>
+            </div>
+          </div>
+          <div id="group-chat-box" class="flex-1 overflow-y-auto p-5 space-y-5 scrollbar-thin" style="background-size: cover; background-position: center;"></div>
+          <div class="p-4 border-t border-white/8 flex gap-3 bg-black/20">
+            <input id="group-input" type="text" autocomplete="off" placeholder="Escribe tu mensaje en el grupo..." 
+                   class="flex-1 bg-white/5 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition input-glow placeholder:text-white/25 border border-white/5"
+                   onkeydown="if(event.key==='Enter') sendGroupMessage()">
+            <button id="send-group-btn" onclick="sendGroupMessage()" class="bg-purple-600/80 hover:bg-purple-600 px-5 py-2 rounded-lg font-semibold transition btn-press shadow-lg shadow-purple-600/20">Enviar</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel Mesa de Trabajo -->
+      <div id="panel-work" class="hidden w-full flex">
+        <div class="chat-area flex flex-col w-full">
+          <div class="p-5 border-b border-white/8 flex justify-between items-center bg-black/20">
+            <div>
+              <h2 class="text-xl font-bold tracking-wide">💻 Mesa de Trabajo</h2>
+              <p class="text-xs text-white/35 font-light">Equipo: Pensador · Director · Programador · Tester · Validador · Revisor · Curador</p>
+            </div>
+            <div class="flex gap-2">
+              <select id="mode-selector" onchange="switchMode(this.value)" class="bg-white/5 rounded-lg px-3 py-1.5 text-sm border border-white/10">
+                <option value="dev">💻 Desarrollo</option>
+                <option value="marketing">📈 Marketing</option>
+              </select>
+              <button onclick="activateArchitect()" class="bg-purple-600/20 hover:bg-purple-600/40 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Modo Arquitecto">🏛️</button>
+              <button onclick="clearWorkChat()" class="bg-red-600/20 hover:bg-red-700/40 px-3 py-1.5 rounded-lg text-sm transition btn-press" title="Limpiar chat">🧹</button>
+            </div>
+          </div>
+          <div id="agent-status-bar" class="flex gap-2 px-5 py-2.5 border-b border-white/8 bg-black/30 flex-wrap">
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-thinker">🧠 Pensador</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-dir">🎯 Director</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-prog">💻 Programador</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-test">🔧 Tester</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-val">🔍 Validador</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-rev">✅ Revisor</span>
+            <span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-cur">📚 Curador</span>
+          </div>
+          <div id="work-chat" class="flex-1 overflow-y-auto p-5 space-y-3 scrollbar-thin"></div>
+          <div class="p-4 border-t border-white/8 flex gap-3 items-center bg-black/20">
+            <input id="work-input" type="text" autocomplete="off" placeholder="Describe la tarea o usa /architect para debate multi-agente..." 
+                   class="flex-1 bg-white/5 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-purple-500/50 transition input-glow placeholder:text-white/25 border border-white/5"
+                   onkeydown="if(event.key==='Enter') sendWorkTask()">
+            <button id="send-work-btn" onclick="sendWorkTask()" class="bg-purple-600/80 hover:bg-purple-600 px-5 py-2 rounded-lg font-semibold transition btn-press shadow-lg shadow-purple-600/20">Ejecutar</button>
+            <button id="stop-work-btn" onclick="stopWork()" class="bg-red-600/80 hover:bg-red-600 px-5 py-2 rounded-lg font-semibold hidden transition btn-press">Detener</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de personaje -->
+  <div id="char-modal" class="modal fixed inset-0 flex items-center justify-center hidden z-50">
+    <div class="glass-strong p-6 rounded-2xl w-full max-w-lg space-y-4 modal-pop" style="max-height: 90vh; overflow-y: auto;">
+      <h2 id="modal-title" class="text-2xl font-bold tracking-wide">Nuevo personaje</h2>
+      <input id="char-name" type="text" placeholder="Nombre del personaje" class="w-full bg-white/5 rounded-lg px-4 py-2.5 border border-white/10 focus:border-purple-500/50 transition">
+      <input id="char-desc" type="text" placeholder="Descripción corta" class="w-full bg-white/5 rounded-lg px-4 py-2.5 border border-white/10 focus:border-purple-500/50 transition">
+      <textarea id="char-personality" placeholder="Personalidad detallada" class="w-full bg-white/5 rounded-lg px-4 py-2.5 border border-white/10 focus:border-purple-500/50 transition"></textarea>
+      <textarea id="char-system" placeholder="System prompt (cómo habla, libertad temática...)" class="w-full bg-white/5 rounded-lg px-4 py-2.5 border border-white/10 focus:border-purple-500/50 transition"></textarea>
+      <div>
+        <label class="text-xs text-white/60 mb-1 block font-medium">Modelo de IA</label>
+        <select id="char-model" class="w-full bg-white/5 rounded-lg px-4 py-2.5 cursor-pointer border border-white/10">
+          <option value="">Cargando modelos…</option>
+        </select>
+      </div>
+
+      <details class="bg-white/3 rounded-lg p-2.5 border border-white/5">
+        <summary class="cursor-pointer text-sm font-medium text-white/70">📋 Ficha del personaje</summary>
+        <div class="mt-2 space-y-2">
+          <input id="char-age" type="number" placeholder="Edad" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <input id="char-gender" type="text" placeholder="Género" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <input id="char-occupation" type="text" placeholder="Ocupación" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <textarea id="char-appearance" placeholder="Apariencia física detallada" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5"></textarea>
+          <input id="char-traits" type="text" placeholder="Rasgos de personalidad (separados por coma)" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <input id="char-likes" type="text" placeholder="Gustos (separados por coma)" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <input id="char-dislikes" type="text" placeholder="Disgustos (separados por coma)" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <textarea id="char-backstory" placeholder="Historia de fondo" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5"></textarea>
+          <input id="char-speaking" type="text" placeholder="Estilo de habla" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5">
+          <textarea id="char-example" placeholder="Ejemplo de diálogo" class="w-full bg-white/5 rounded px-3 py-2 text-sm border border-white/5"></textarea>
+        </div>
+      </details>
+
+      <details class="bg-white/3 rounded-lg p-2.5 border border-white/5">
+        <summary class="cursor-pointer text-sm font-medium text-white/70">⚙️ Parámetros de generación</summary>
+        <div class="mt-2 grid grid-cols-2 gap-2">
+          <div><label class="text-xs text-white/50">Temperature</label><input id="char-temp" type="number" step="0.01" value="0.85" class="w-full bg-white/5 rounded px-3 py-1.5 text-sm border border-white/5"></div>
+          <div><label class="text-xs text-white/50">Top P</label><input id="char-topp" type="number" step="0.01" value="0.92" class="w-full bg-white/5 rounded px-3 py-1.5 text-sm border border-white/5"></div>
+          <div><label class="text-xs text-white/50">Rep. Penalty</label><input id="char-repp" type="number" step="0.01" value="1.08" class="w-full bg-white/5 rounded px-3 py-1.5 text-sm border border-white/5"></div>
+          <div><label class="text-xs text-white/50">Max tokens</label><input id="char-maxtok" type="number" value="400" class="w-full bg-white/5 rounded px-3 py-1.5 text-sm border border-white/5"></div>
+        </div>
+      </details>
+
+      <details class="bg-white/3 rounded-lg p-2.5 border border-white/5">
+        <summary class="cursor-pointer text-sm font-medium text-white/70">🔞 Restricciones</summary>
+        <div class="mt-2 flex items-center gap-4">
+          <label class="flex items-center gap-2 text-sm">
+            <input type="checkbox" id="char-nsfw" checked> NSFW (sin restricciones temáticas)
+          </label>
+        </div>
+        <input id="char-avoid" type="text" placeholder="Temas a evitar (separados por coma)" class="w-full bg-white/5 rounded px-3 py-2 text-sm mt-2 border border-white/5">
+      </details>
+
+      <div class="space-y-4">
+        <div class="flex items-center gap-4">
+          <label class="flex-1 bg-white/5 rounded-lg p-3 text-center cursor-pointer hover:bg-white/10 transition border border-white/5">
+            Avatar <input type="file" id="avatar-file" accept="image/*" class="hidden">
+          </label>
+          <button onclick="deleteAvatar()" class="bg-red-600/30 hover:bg-red-600/50 px-3 py-1.5 rounded text-sm transition">🗑️</button>
+        </div>
+        <div class="flex items-center gap-4">
+          <label class="flex-1 bg-white/5 rounded-lg p-3 text-center cursor-pointer hover:bg-white/10 transition border border-white/5">
+            Fondo <input type="file" id="background-file" accept="image/*" class="hidden">
+          </label>
+          <button onclick="deleteBackground()" class="bg-red-600/30 hover:bg-red-600/50 px-3 py-1.5 rounded text-sm transition">🗑️</button>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3">
+        <button onclick="closeModal()" class="bg-gray-600/80 px-5 py-2.5 rounded-lg btn-press">Cancelar</button>
+        <button onclick="saveCharacter()" class="bg-purple-600/80 hover:bg-purple-600 px-5 py-2.5 rounded-lg font-semibold btn-press shadow-lg shadow-purple-600/20">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal para ampliar avatar -->
+  <div id="avatar-modal" class="modal fixed inset-0 flex items-center justify-center hidden z-50" onclick="this.classList.add('hidden')">
+    <img id="avatar-modal-img" src="" style="max-height: 80vh; max-width: 80vw; border-radius: 16px; box-shadow: 0 0 60px rgba(168,85,247,0.3);">
+  </div>
+
+  <script>
+    // ─── Variables globales ───
+    let wsRefugio = null, wsWork = null, wsGroup = null;
+    let currentCharacter = null;
+    let currentGroup = null;
+    let currentResponseBubble = null;
+    let editingCharId = null;
+    let availableModels = [];
+    let isRefugioGenerating = false;
+    let isWorkRunning = false;
+    let thinkEnabled = false;
+    let lastBotBubble = null;
+    let typingBubble = null;
+    let currentMode = "dev";
+
+    window.onload = () => {
+      connectRefugioWS();
+      connectWorkWS();
+      loadCharacters();
+      loadModels();
+      loadGroups();
+      const savedBg = localStorage.getItem('tavern-bg');
+      if (savedBg) {
+        document.getElementById('bg-picker').value = savedBg;
+        document.getElementById('chat-box').style.backgroundColor = savedBg + '33';
+      }
+    };
+
+    function switchTab(tab) {
+      document.getElementById('tab-refugio').classList.toggle('tab-active', tab === 'refugio');
+      document.getElementById('tab-work').classList.toggle('tab-active', tab === 'work');
+      document.getElementById('panel-refugio').classList.toggle('hidden', tab !== 'refugio');
+      document.getElementById('panel-work').classList.toggle('hidden', tab !== 'work');
+    }
+
+    function toggleThink() {
+      thinkEnabled = !thinkEnabled;
+      const btn = document.getElementById('think-btn');
+      if (thinkEnabled) {
+        btn.classList.add('think-active');
+      } else {
+        btn.classList.remove('think-active');
+      }
+    }
+
+    function parseMarkdown(text) {
+      text = text.replace(/\*([^*]+)\*/g, '<em class="action-text">$1</em>');
+      text = text.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+      return text;
+    }
+
+    function createBrokenImg(letter, sizeClasses = 'w-8 h-8') {
+      const span = document.createElement('span');
+      span.className = `broken-img ${sizeClasses} rounded-full`;
+      span.textContent = letter || '?';
+      return span;
+    }
+
+    function showTypingBubble() {
+      if (typingBubble) return;
+      typingBubble = document.createElement('div');
+      typingBubble.className = 'message-wrapper flex justify-start gap-3 slide-up';
+      typingBubble.innerHTML = `<div class="bubble-bot p-3 rounded-xl rounded-tl-none"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></div>`;
+      document.getElementById('chat-box').appendChild(typingBubble);
+      document.getElementById('chat-box').scrollTop = document.getElementById('chat-box').scrollHeight;
+    }
+
+    function removeTypingBubble() {
+      if (typingBubble) { typingBubble.remove(); typingBubble = null; }
+    }
+
+    function addBubble(sender, text, isStreaming = false) {
+      removeTypingBubble();
+      const wrapper = document.createElement('div');
+      wrapper.className = 'message-wrapper flex ' + (sender === 'user' ? 'justify-end' : 'justify-start') + ' gap-3 slide-up';
+
+      if (sender === 'bot' && currentCharacter) {
+        const avatarUrl = currentCharacter.avatar_url || '';
+        const initial = currentCharacter.name ? currentCharacter.name[0] : '?';
+        
+        const avatarContainer = document.createElement('span');
+        if (avatarUrl) {
+          const img = document.createElement('img');
+          img.src = avatarUrl;
+          img.className = 'avatar-img self-start mt-1';
+          img.onclick = () => expandAvatar(avatarUrl);
+          img.onerror = function() {
+            this.replaceWith(createBrokenImg(initial, 'w-8 h-8'));
+          };
+          avatarContainer.appendChild(img);
+        } else {
+          avatarContainer.appendChild(createBrokenImg(initial, 'w-8 h-8 self-start mt-1'));
+        }
+        wrapper.appendChild(avatarContainer);
+
+        const bubbleContent = document.createElement('div');
+        bubbleContent.className = 'max-w-[75%]';
+        bubbleContent.innerHTML = `
+          <div class="flex items-center gap-2 mb-1.5">
+            <span class="text-xs font-medium text-white/80">${currentCharacter.name}</span>
+            <span class="text-[10px] text-white/35 font-light">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+          </div>
+          <div class="bubble-bot p-3.5 rounded-xl rounded-tl-none">
+            <div class="message-text text-sm leading-relaxed">${parseMarkdown(text)}</div>
+          </div>
+          <button onclick="regenerateRefugio()" class="regenerate-btn text-xs text-white/50 hover:text-white/80 mt-1 transition">🔄 Regenerar</button>
+        `;
+        wrapper.appendChild(bubbleContent);
+      } else {
+        const parsed = parseMarkdown(text);
+        wrapper.innerHTML = `
+          <div class="max-w-[75%] ml-auto">
+            <div class="bubble-user p-3.5 rounded-xl rounded-tr-none">
+              <div class="message-text text-sm leading-relaxed">${parsed}</div>
+            </div>
+            <span class="text-[10px] text-white/35 mt-1 block text-right font-light">${new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>
+          </div>
+        `;
+      }
+
+      document.getElementById('chat-box').appendChild(wrapper);
+      document.getElementById('chat-box').scrollTop = document.getElementById('chat-box').scrollHeight;
+      return sender === 'bot' && isStreaming ? wrapper : undefined;
+    }
+
+    function expandAvatar(url) {
+      if (!url) return;
+      document.getElementById('avatar-modal-img').src = url;
+      document.getElementById('avatar-modal').classList.remove('hidden');
+    }
+
+    function connectRefugioWS() {
+      wsRefugio = new WebSocket(`ws://${location.host}/ws`);
+      wsRefugio.onmessage = (e) => {
+        const data = JSON.parse(e.data);
+        if (data.token) {
+          if (!currentResponseBubble) {
+            showTypingBubble();
+            currentResponseBubble = addBubble('bot', '', true);
+            lastBotBubble = currentResponseBubble;
+          }
+          const msgText = currentResponseBubble.querySelector('.message-text');
+          msgText.innerHTML = parseMarkdown(msgText.innerHTML + data.token);
+          document.getElementById('chat-box').scrollTop = document.getElementById('chat-box').scrollHeight;
+        } else if (data.done) {
+          removeTypingBubble();
+          finishRefugioGeneration();
+          if (currentCharacter) saveChatHistory(currentCharacter.id);
+        } else if (data.stopped) {
+          removeTypingBubble();
+          finishRefugioGeneration();
+        } else if (data.regenerate) {
+          if (lastBotBubble) { lastBotBubble.remove(); lastBotBubble = null; }
+        }
+      };
+    }
+
+    function sendMessageRefugio() {
+      if (!currentCharacter || isRefugioGenerating) return;
+      const input = document.getElementById('user-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+      
+      if (msg.startsWith('/imagine ')) {
+        const prompt = msg.replace('/imagine ', '').trim();
+        if (!prompt) return;
+        addBubble('user', '/imagine ' + prompt);
+        input.value = '';
+        const formData = new FormData();
+        formData.append('prompt', prompt);
+        fetch('/api/imagine', { method: 'POST', body: formData })
+          .then(res => res.json())
+          .then(data => {
+            if (data.image_url) {
+              const img = document.createElement('img');
+              img.src = data.image_url;
+              img.className = 'rounded-xl max-w-full slide-up shadow-2xl';
+              document.getElementById('chat-box').appendChild(img);
+              document.getElementById('chat-box').scrollTop = document.getElementById('chat-box').scrollHeight;
+            } else {
+              addBubble('bot', '❌ ' + (data.message || 'Error al generar imagen.'));
+            }
+          })
+          .catch(err => addBubble('bot', '❌ Error: ' + err));
+        return;
+      }
+      
+      addBubble('user', msg);
+      input.value = '';
+      isRefugioGenerating = true;
+      document.getElementById('send-refugio-btn').classList.add('hidden');
+      document.getElementById('stop-refugio-btn').classList.remove('hidden');
+      wsRefugio.send(JSON.stringify({
+        character_id: currentCharacter.id,
+        content: msg,
+        system: currentCharacter.system_prompt,
+        model: currentCharacter.model || "mistral-nemo:12b",
+        think: thinkEnabled
+      }));
+    }
+
+    function stopRefugio() { if (wsRefugio && isRefugioGenerating) { wsRefugio.send(JSON.stringify({ action: 'stop' })); finishRefugioGeneration(); removeTypingBubble(); } }
+    function finishRefugioGeneration() { isRefugioGenerating = false; document.getElementById('send-refugio-btn').classList.remove('hidden'); document.getElementById('stop-refugio-btn').classList.add('hidden'); currentResponseBubble = null; }
+    function regenerateRefugio() { if (!currentCharacter || isRefugioGenerating) return; isRefugioGenerating = true; document.getElementById('send-refugio-btn').classList.add('hidden'); document.getElementById('stop-refugio-btn').classList.remove('hidden'); wsRefugio.send(JSON.stringify({ action: 'regenerate', character_id: currentCharacter.id })); }
+    function continueStory() {
+      if (!currentCharacter || isRefugioGenerating) return;
+      isRefugioGenerating = true;
+      document.getElementById('send-refugio-btn').classList.add('hidden');
+      document.getElementById('stop-refugio-btn').classList.remove('hidden');
+      wsRefugio.send(JSON.stringify({
+        action: "continue",
+        character_id: currentCharacter.id,
+        system: currentCharacter.system_prompt,
+        model: currentCharacter.model || "mistral-nemo:12b"
+      }));
+    }
+
+    function generateAudio() {
+      if (!currentCharacter) return;
+      const lastBotMessage = document.querySelector("#chat-box .message-wrapper:last-child .message-text");
+      if (!lastBotMessage) return alert("No hay mensaje para reproducir.");
+      const text = lastBotMessage.innerText.trim();
+      if (!text) return;
+      const formData = new FormData(); formData.append("text", text); formData.append("character_id", currentCharacter.id);
+      fetch("/api/tts", { method: "POST", body: formData }).then(res => res.json()).then(data => {
+        if (data.audio_url) { const audio = new Audio(data.audio_url); audio.play(); }
+        else { alert(data.message || "Error al generar audio."); }
+      }).catch(err => alert("Error TTS: " + err));
+    }
+
+    function getChatKey(charId) { return 'tavern_chat_' + charId; }
+    function saveChatHistory(charId) { if (!charId) return; localStorage.setItem(getChatKey(charId), document.getElementById('chat-box').innerHTML); }
+    function loadChatHistory(charId) {
+      const chatBox = document.getElementById('chat-box');
+      const saved = localStorage.getItem(getChatKey(charId));
+      if (saved) { const temp = document.createElement('div'); temp.innerHTML = saved; temp.querySelectorAll('#portrait-float').forEach(el => el.remove()); chatBox.innerHTML = temp.innerHTML; }
+      else { chatBox.innerHTML = ''; }
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+    function clearChatHistory() {
+      if (!currentCharacter || !confirm('¿Borrar historial?')) return;
+      localStorage.removeItem(getChatKey(currentCharacter.id));
+      document.getElementById('chat-box').innerHTML = '';
+      addBubble('bot', `*${currentCharacter.name} te saluda con una sonrisa* ¡Bienvenido!`);
+    }
+    async function resetCharacterMemory() {
+      if (!currentCharacter || !confirm('¿Borrar TODA la memoria de este personaje? No podrás recuperarla.')) return;
+      await fetch(`/api/characters/${currentCharacter.id}/memory`, { method: 'DELETE' });
+      localStorage.removeItem(getChatKey(currentCharacter.id));
+      document.getElementById('chat-box').innerHTML = '';
+      addBubble('bot', `*${currentCharacter.name} te mira como si fuera la primera vez* ¡Bienvenido!`);
+    }
+
+    async function loadModels() { try { const res = await fetch('/api/models'); const data = await res.json(); availableModels = data.models || []; if (availableModels.length === 0) availableModels = ['mistral-nemo:12b']; populateModelSelect(); } catch (e) { availableModels = ['mistral-nemo:12b']; populateModelSelect(); } }
+    function populateModelSelect(selected = null) { const select = document.getElementById('char-model'); select.innerHTML = ''; availableModels.forEach(m => { const opt = document.createElement('option'); opt.value = m; opt.textContent = m; if (selected === m) opt.selected = true; select.appendChild(opt); }); }
+    function buildCharacterListItem(c) {
+      const div = document.createElement('div'); div.className = 'flex items-center gap-3 p-3 rounded-xl cursor-pointer transition character-card border border-transparent'; div.onclick = () => selectCharacter(c.id);
+      if (c.avatar) { const img = document.createElement('img'); img.src = c.avatar; img.className = 'w-10 h-10 rounded-full object-cover ring-1 ring-white/10'; img.onerror = function() { this.replaceWith(createBrokenImg(c.name[0], 'w-10 h-10')); }; div.appendChild(img); }
+      else { div.appendChild(createBrokenImg(c.name[0], 'w-10 h-10')); }
+      const infoDiv = document.createElement('div'); infoDiv.className = 'flex-1'; infoDiv.innerHTML = `<div class="flex items-center gap-2"><p class="font-medium">${c.name}</p><span class="text-xs mood-indicator">${c.mood_emoji || '😐'}</span></div><p class="text-xs text-white/40 font-light">${c.description}</p>`; div.appendChild(infoDiv);
+      const delBtn = document.createElement('button'); delBtn.className = 'text-red-400/60 hover:text-red-300 hidden group-hover:block text-xs'; delBtn.textContent = '🗑️'; delBtn.onclick = (e) => { e.stopPropagation(); deleteCharacter(c.id); }; div.appendChild(delBtn); return div;
+    }
+    async function loadCharacters() { const res = await fetch('/api/characters'); const chars = await res.json(); const list = document.getElementById('character-list'); list.innerHTML = ''; chars.forEach(c => list.appendChild(buildCharacterListItem(c))); }
+    async function selectCharacter(id) {
+      if (currentCharacter && currentCharacter.id === id) return; const res = await fetch(`/api/characters/${id}`); currentCharacter = await res.json();
+      document.getElementById('header-name').innerText = currentCharacter.name; document.getElementById('header-mood').innerText = currentCharacter.personality || 'En línea';
+      const headerAv = document.getElementById('header-avatar'); if (currentCharacter.avatar_url) { const img = document.createElement('img'); img.src = currentCharacter.avatar_url; img.className = 'w-full h-full object-cover'; img.onerror = () => { headerAv.innerHTML = currentCharacter.name[0]; }; headerAv.innerHTML = ''; headerAv.appendChild(img); }
+      else { headerAv.innerHTML = currentCharacter.name[0]; } loadChatHistory(currentCharacter.id);
+      const chatBox = document.getElementById('chat-box'); if (currentCharacter.background_url && currentCharacter.background_url !== '/') { chatBox.style.backgroundImage = `url(${currentCharacter.background_url})`; chatBox.style.backgroundSize = 'cover'; chatBox.style.backgroundPosition = 'center'; }
+      else { chatBox.style.backgroundImage = ''; chatBox.style.backgroundColor = (localStorage.getItem('tavern-bg') || '#0a0815') + '33'; } if (!chatBox.innerHTML.trim()) { addBubble('bot', `*${currentCharacter.name} te saluda con una sonrisa* ¡Bienvenido!`); }
+    }
+    function showCreateModal() { editingCharId = null; document.getElementById('modal-title').innerText = 'Nuevo personaje'; clearModalFields(); const defaultModel = availableModels.find(m => m.includes('natsumura') || m.includes('mistral') || m.includes('inferor')) || availableModels[0] || 'nchapman/mn-12b-inferor-v0.0:12b'; populateModelSelect(defaultModel); document.getElementById('char-modal').classList.remove('hidden'); }
+    function editCurrentCharacter() { if (!currentCharacter) return; editingCharId = currentCharacter.id; document.getElementById('modal-title').innerText = 'Editar personaje'; document.getElementById('char-name').value = currentCharacter.name || ''; document.getElementById('char-desc').value = currentCharacter.description || ''; document.getElementById('char-personality').value = currentCharacter.personality || ''; document.getElementById('char-system').value = currentCharacter.system_prompt || ''; populateModelSelect(currentCharacter.model || 'nchapman/mn-12b-inferor-v0.0:12b'); const sheet = currentCharacter.character_sheet || {}; document.getElementById('char-age').value = sheet.age || ''; document.getElementById('char-gender').value = sheet.gender || ''; document.getElementById('char-occupation').value = sheet.occupation || ''; document.getElementById('char-appearance').value = sheet.appearance || ''; document.getElementById('char-traits').value = (sheet.personality_traits || []).join(', '); document.getElementById('char-likes').value = (sheet.likes || []).join(', '); document.getElementById('char-dislikes').value = (sheet.dislikes || []).join(', '); document.getElementById('char-backstory').value = sheet.backstory || ''; document.getElementById('char-speaking').value = sheet.speaking_style || ''; document.getElementById('char-example').value = sheet.example_dialogue || ''; const params = currentCharacter.generation_params || {}; document.getElementById('char-temp').value = params.temperature || 0.85; document.getElementById('char-topp').value = params.top_p || 0.92; document.getElementById('char-repp').value = params.repetition_penalty || 1.08; document.getElementById('char-maxtok').value = params.num_predict || 400; const restrictions = currentCharacter.restrictions || {}; document.getElementById('char-nsfw').checked = restrictions.nsfw !== false; document.getElementById('char-avoid').value = (restrictions.topics_to_avoid || []).join(', '); document.getElementById('char-modal').classList.remove('hidden'); }
+    function clearModalFields() { ['char-name','char-desc','char-personality','char-system','char-age','char-gender','char-occupation','char-appearance','char-traits','char-likes','char-dislikes','char-backstory','char-speaking','char-example','char-avoid'].forEach(id => { document.getElementById(id).value = ''; }); document.getElementById('char-temp').value = 0.85; document.getElementById('char-topp').value = 0.92; document.getElementById('char-repp').value = 1.08; document.getElementById('char-maxtok').value = 400; document.getElementById('char-nsfw').checked = true; }
+    async function saveCharacter() { const name = document.getElementById('char-name').value.trim(); if (!name) return alert('El nombre es obligatorio'); const formData = new FormData(); formData.append('name', name); formData.append('description', document.getElementById('char-desc').value.trim()); formData.append('personality', document.getElementById('char-personality').value.trim()); formData.append('system_prompt', document.getElementById('char-system').value.trim()); formData.append('model', document.getElementById('char-model').value); const sheet = { age: document.getElementById('char-age').value, gender: document.getElementById('char-gender').value, occupation: document.getElementById('char-occupation').value, appearance: document.getElementById('char-appearance').value, personality_traits: document.getElementById('char-traits').value.split(',').map(s => s.trim()), likes: document.getElementById('char-likes').value.split(',').map(s => s.trim()), dislikes: document.getElementById('char-dislikes').value.split(',').map(s => s.trim()), backstory: document.getElementById('char-backstory').value, speaking_style: document.getElementById('char-speaking').value, example_dialogue: document.getElementById('char-example').value }; formData.append('character_sheet', JSON.stringify(sheet)); const params = { temperature: parseFloat(document.getElementById('char-temp').value), top_p: parseFloat(document.getElementById('char-topp').value), repetition_penalty: parseFloat(document.getElementById('char-repp').value), num_predict: parseInt(document.getElementById('char-maxtok').value) }; formData.append('generation_params', JSON.stringify(params)); const restrictions = { nsfw: document.getElementById('char-nsfw').checked, topics_to_avoid: document.getElementById('char-avoid').value.split(',').map(s => s.trim()) }; formData.append('restrictions', JSON.stringify(restrictions)); let response; if (editingCharId) response = await fetch(`/api/characters/${editingCharId}`, { method: 'PUT', body: formData }); else response = await fetch('/api/characters', { method: 'POST', body: formData }); const result = await response.json(); if (result.status === 'ok') { const charId = editingCharId || result.id; const av = document.getElementById('avatar-file').files[0]; const bg = document.getElementById('background-file').files[0]; if (av) { const fd = new FormData(); fd.append('file', av); await fetch(`/api/characters/${charId}/upload-avatar`, {method:'POST', body: fd}); } if (bg) { const fd = new FormData(); fd.append('file', bg); await fetch(`/api/characters/${charId}/upload-background`, {method:'POST', body: fd}); } closeModal(); loadCharacters(); if (editingCharId) selectCharacter(charId); } }
+    async function deleteCharacter(id) { if (!confirm('¿Eliminar para siempre?')) return; await fetch(`/api/characters/${id}`, { method: 'DELETE' }); if (currentCharacter?.id === id) { currentCharacter = null; document.getElementById('header-name').innerText = 'Selecciona un personaje'; document.getElementById('chat-box').innerHTML = ''; } loadCharacters(); }
+    async function deleteAvatar() { if (!editingCharId) return alert('Selecciona un personaje primero.'); if (!confirm('¿Eliminar foto de perfil?')) return; await fetch(`/api/characters/${editingCharId}/avatar`, { method: 'DELETE' }); if (currentCharacter?.id === editingCharId) { currentCharacter.avatar_url = ''; document.getElementById('header-avatar').innerHTML = currentCharacter.name[0]; } }
+    async function deleteBackground() { if (!editingCharId) return alert('Selecciona un personaje primero.'); if (!confirm('¿Eliminar fondo?')) return; await fetch(`/api/characters/${editingCharId}/background`, { method: 'DELETE' }); if (currentCharacter?.id === editingCharId) { currentCharacter.background_url = ''; document.getElementById('chat-box').style.backgroundImage = ''; } }
+    function closeModal() { document.getElementById('char-modal').classList.add('hidden'); }
+    function changeBackground(color) { document.getElementById('chat-box').style.backgroundColor = color + '33'; localStorage.setItem('tavern-bg', color); }
+
+    function showCreateGroupModal() { const charIds = prompt("IDs de personajes (separados por coma):", ""); if (!charIds) return; const groupId = prompt("Nombre del grupo:", "grupo_" + Date.now()); if (!groupId) return; const mode = confirm("¿Modo Autogestionado? (Cancelar = Ping-Pong)") ? "auto" : "pingpong"; connectGroupWS(); wsGroup.onopen = () => { wsGroup.send(JSON.stringify({action: "create_group", group_id: groupId, characters: charIds.split(",").map(s => s.trim()), mode: mode})); const groups = JSON.parse(localStorage.getItem("tavern_groups") || "[]"); groups.push({id: groupId, name: groupId, characters: charIds.split(",").map(s => s.trim()), mode: mode}); localStorage.setItem("tavern_groups", JSON.stringify(groups)); loadGroups(); }; }
+    function connectGroupWS() { if (wsGroup?.readyState === WebSocket.OPEN) return; wsGroup = new WebSocket(`ws://${location.host}/ws/group`); wsGroup.onmessage = (e) => { const data = JSON.parse(e.data); const chatBox = document.getElementById('group-chat-box'); if (data.type === "character_start") { const wrapper = document.createElement('div'); wrapper.className = 'message-wrapper flex justify-start gap-3 slide-up'; wrapper.id = `group-msg-${data.character}`; wrapper.innerHTML = `<span class="broken-img w-8 h-8 rounded-full self-start mt-1">${data.name[0]}</span><div class="max-w-[75%]"><div class="flex items-center gap-2 mb-1.5"><span class="text-xs font-medium text-white/80">${data.name}</span></div><div class="group-chat-bubble p-3.5 rounded-xl rounded-tl-none"><div class="message-text text-sm leading-relaxed"></div></div></div>`; chatBox.appendChild(wrapper); } else if (data.type === "token") { const wrapper = document.getElementById(`group-msg-${data.character}`); if (wrapper) { const msgText = wrapper.querySelector('.message-text'); msgText.innerHTML += data.token; chatBox.scrollTop = chatBox.scrollHeight; } } else if (data.type === "group_done") { document.getElementById('group-input').value = ''; } }; }
+    function selectGroup(groupId) { currentGroup = groupId; document.getElementById('chat-individual').classList.add('hidden'); document.getElementById('chat-group').classList.remove('hidden'); const groups = JSON.parse(localStorage.getItem("tavern_groups") || "[]"); const group = groups.find(g => g.id === groupId); if (group) { document.getElementById('group-name').innerText = group.name; document.getElementById('group-characters').innerText = group.characters.join(', '); } connectGroupWS(); }
+    function leaveGroup() { currentGroup = null; document.getElementById('chat-group').classList.add('hidden'); document.getElementById('chat-individual').classList.remove('hidden'); document.getElementById('group-chat-box').innerHTML = ''; }
+    function sendGroupMessage() { if (!currentGroup || !wsGroup) return; const input = document.getElementById('group-input'); const msg = input.value.trim(); if (!msg) return; const chatBox = document.getElementById('group-chat-box'); const wrapper = document.createElement('div'); wrapper.className = 'message-wrapper flex justify-end gap-3 slide-up'; wrapper.innerHTML = `<div class="max-w-[75%] ml-auto"><div class="bubble-user p-3.5 rounded-xl rounded-tr-none"><div class="message-text text-sm leading-relaxed">${msg}</div></div></div>`; chatBox.appendChild(wrapper); chatBox.scrollTop = chatBox.scrollHeight; input.value = ''; wsGroup.send(JSON.stringify({action: "message", group_id: currentGroup, content: msg, username: "Tú"})); }
+    function loadGroups() { const list = document.getElementById("group-list"); list.innerHTML = ""; const savedGroups = JSON.parse(localStorage.getItem("tavern_groups") || "[]"); savedGroups.forEach(g => { const div = document.createElement("div"); div.className = "flex items-center gap-2 p-2.5 rounded-lg hover:bg-white/3 cursor-pointer transition"; div.innerHTML = `<span>👥</span><span class="text-sm">${g.name}</span>`; div.onclick = () => selectGroup(g.id); list.appendChild(div); }); }
+
+    function switchMode(mode) { currentMode = mode; const statusBar = document.getElementById("agent-status-bar"); const sendBtn = document.getElementById("send-work-btn"); if (mode === "marketing") { statusBar.innerHTML = `<span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge">📋 PM</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge">✍️ Content</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge">📢 Ads</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge">📊 Analytics</span>`; sendBtn.innerText = "Ejecutar Marketing"; } else { statusBar.innerHTML = `<span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-thinker">🧠 Pensador</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-dir">🎯 Director</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-prog">💻 Programador</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-test">🔧 Tester</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-val">🔍 Validador</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-rev">✅ Revisor</span><span class="text-xs px-2.5 py-1 rounded-full bg-white/5 agent-badge" id="agent-cur">📚 Curador</span>`; sendBtn.innerText = "Ejecutar"; } }
+    function connectWorkWS() { wsWork = new WebSocket(`ws://${location.host}/ws/work`); wsWork.onmessage = (e) => { const data = JSON.parse(e.data); const chat = document.getElementById('work-chat'); let div = document.createElement('div'); div.className = 'text-sm slide-up'; switch(data.type) { case 'status': div.innerHTML = '⚡ ' + data.message; updateAgentStatus(data.message); break; case 'plan': div.innerHTML = '<b>📋 Plan:</b> <pre class="text-xs bg-black/20 p-2 rounded">' + JSON.stringify(data.data, null, 2) + '</pre>'; break; case 'programmer_result': div.innerHTML = '<b>💻 Programador:</b> <pre class="text-xs bg-black/20 p-2 rounded">' + JSON.stringify(data.data, null, 2) + '</pre>'; break; case 'tester_plan': div.innerHTML = '<b>🔧 Tester:</b> ' + JSON.stringify(data.data); break; case 'command_output': const out = data.data; div.innerHTML = `<b>🖥️ Terminal:</b><br><pre class="bg-black/30 p-2 text-xs rounded">STDOUT:\n${out.stdout}\nSTDERR:\n${out.stderr}\nReturn: ${out.returncode}</pre>`; break; case 'error': div.innerHTML = '❌ ' + data.message; break; case 'done': div.innerHTML = '✅ Trabajo completado.'; finishWorkGeneration(); break; case 'stopped': div.innerHTML = '⏹️ Trabajo detenido.'; finishWorkGeneration(); break; case 'chat': div.innerHTML = '<b>💬</b> ' + data.message; finishWorkGeneration(); break; default: div.innerHTML = 'ℹ️ ' + JSON.stringify(data); } chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }; }
+    function updateAgentStatus(message) { const badges = document.querySelectorAll('.agent-badge'); badges.forEach(b => b.classList.remove('active')); const lower = message.toLowerCase(); if (lower.includes('pensador')) document.getElementById('agent-thinker')?.classList.add('active'); if (lower.includes('director')) document.getElementById('agent-dir')?.classList.add('active'); if (lower.includes('programador')) document.getElementById('agent-prog')?.classList.add('active'); if (lower.includes('tester')) document.getElementById('agent-test')?.classList.add('active'); if (lower.includes('validador')) document.getElementById('agent-val')?.classList.add('active'); if (lower.includes('revisor')) document.getElementById('agent-rev')?.classList.add('active'); if (lower.includes('curador')) document.getElementById('agent-cur')?.classList.add('active'); }
+    function sendWorkTask() { if (isWorkRunning) return; const input = document.getElementById('work-input'); const task = input.value.trim(); if (!task) return; if (task.startsWith('/architect')) { const question = task.replace('/architect', '').trim() || 'Analiza el proyecto actual y propone mejoras.'; sendArchitectRequest(question); return; } addWorkBubble(task); input.value = ''; isWorkRunning = true; document.getElementById('send-work-btn').classList.add('hidden'); document.getElementById('stop-work-btn').classList.remove('hidden'); wsWork.send(JSON.stringify({task: task, mode: currentMode})); }
+    function sendArchitectRequest(question) { const wsArchitect = new WebSocket(`ws://${location.host}/ws/architect`); wsArchitect.onopen = () => { addWorkBubble('🏛️ Modo Arquitecto: ' + question); wsArchitect.send(JSON.stringify({task: question})); }; wsArchitect.onmessage = (e) => { const data = JSON.parse(e.data); const chat = document.getElementById('work-chat'); let div = document.createElement('div'); div.className = 'text-sm slide-up'; if (data.type === 'chat') { div.innerHTML = data.message; } else if (data.type === 'done') { div.innerHTML = '✅ Debate completado.'; finishWorkGeneration(); } else { div.innerHTML = '⚡ ' + (data.message || JSON.stringify(data)); } chat.appendChild(div); chat.scrollTop = chat.scrollHeight; }; isWorkRunning = true; document.getElementById('send-work-btn').classList.add('hidden'); document.getElementById('stop-work-btn').classList.remove('hidden'); }
+    function stopWork() { if (wsWork && isWorkRunning) { wsWork.send(JSON.stringify({ action: 'stop' })); finishWorkGeneration(); } }
+    function finishWorkGeneration() { isWorkRunning = false; document.getElementById('send-work-btn').classList.remove('hidden'); document.getElementById('stop-work-btn').classList.add('hidden'); }
+    function addWorkBubble(text) { const div = document.createElement('div'); div.className = 'text-sm text-right bubble-user p-3.5 rounded-xl ml-auto w-fit max-w-[75%] slide-up'; div.innerText = text; document.getElementById('work-chat').appendChild(div); }
+    function clearWorkChat() { document.getElementById('work-chat').innerHTML = ''; }
+    function activateArchitect() { document.getElementById('work-input').value = '/architect '; document.getElementById('work-input').focus(); }
+  </script>
+</body>
+</html>
